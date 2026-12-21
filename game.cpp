@@ -1,28 +1,82 @@
+// -------------------- Top five scores --------------------
 
-// Rush Hour - study example for the supplied util.h and util.cpp.
-// Start reading at main(). The keys call startGame(), moveTaxi() and
-// useSpace(). Timer() moves the cars. GameDisplay() draws the result.
+void loadScores() {
+    ifstream file("highscores.txt");
+    records = 0;
+    // One line per player, for example "90 Ali Khan".
+    while (records < 5 && file >> points[records]) {
+        file.get();                       // Skip the space after the score.
+        getline(file, names[records]);
+        records++;
+    }
+}
 
-#include "util.h"
-#include <fstream>
-using namespace std;
+void saveScore() {
+    int i = 0;
+    while (i < records && points[i] >= score)
+        i++;
+    if (i == 5) return;
 
-// A square has one number. The first row is 0 to 19, the next is 20 to 39.
-// Divide by 20 to get the row, or use % 20 to get the column.
-const int N = 20, CELLS = N * N;
-const int ROAD = 0, BUILDING = 1, TREE = 2, BOX = 3, PERSON = 4;
-int *board;                         // Created in main with new[].
-int taxi, destination, score, trips;
-bool yellow, autoDrive, won;
-string player, message;
+    // Move the lower scores down one place to make room.
+    if (records < 5) records++;
+    for (int j = records - 1; j > i; j--) {
+        points[j] = points[j - 1];
+        names[j] = names[j - 1];
+    }
+    points[i] = score;
+    names[i] = player;
 
-const int MENU = 0, NAME_ENTRY = 1, PLAY = 2, SCORES = 3, RESULT = 4;
-int page = MENU;
-int endTime, nextCar, nextTaxi, carDelay, messageUntil;
-int held = -1, queued = -1, lastDir = -1;
+    ofstream file("highscores.txt");
+    for (int j = 0; j < records; j++)
+        file << points[j] << " " << names[j] << "\n";
+    if (!file) cout << "Could not save highscores.txt\n";
+}
 
-// Car number i uses the same index in both arrays.
-int car[CELLS], direction[CELLS], carCount;
-int order[CELLS], previousCell[CELLS];   // Used to find connected roads.
-string names[5];
-int points[5], records = 0;
+// -------------------- Roads and positions --------------------
+
+// Directions in clockwise order: 0 right, 1 down, 2 left, 3 up.
+// Return -1 if the move would go outside the board.
+int neighbour(int p, int d) {
+    if (d == 0 && p % N < N - 1) return p + 1;
+    if (d == 1 && p / N < N - 1) return p + N;
+    if (d == 2 && p % N > 0)     return p - 1;
+    if (d == 3 && p / N > 0)     return p - N;
+    return -1;
+}
+
+int carAt(int p) {
+    for (int i = 0; i < carCount; i++)
+        if (car[i] == p) return i;
+    return -1;
+}
+
+int emptyRoad() {
+    int p;
+    do {
+        p = rand() % CELLS;
+    } while (board[p] != ROAD || p == taxi || p == destination || carAt(p) != -1);
+    return p;
+}
+
+// Visit the closest roads first. Each road is added to order[] just once.
+// previousCell remembers how we got there. This also helps AUTO find a route.
+int findRoads(bool avoidCars) {
+    for (int i = 0; i < CELLS; i++)
+        previousCell[i] = -1;
+    order[0] = taxi;
+    previousCell[taxi] = taxi;
+    int count = 1;
+
+    for (int i = 0; i < count; i++) {
+        int p = order[i];
+        for (int d = 0; d < 4; d++) {
+            int q = neighbour(p, d);
+            if (q < 0 || board[q] != ROAD || previousCell[q] != -1) continue;
+            if (avoidCars && carAt(q) != -1) continue;
+            previousCell[q] = p;
+            order[count] = q;
+            count++;
+        }
+    }
+    return count;
+}
