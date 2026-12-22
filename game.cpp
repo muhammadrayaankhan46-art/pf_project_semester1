@@ -80,3 +80,46 @@ int findRoads(bool avoidCars) {
     }
     return count;
 }
+// Keep the corners clear. Every road needs two ways out so that a car
+// can turn around when the taxi is in its way.
+bool safeToBlock(int p) {
+    if (p == 0 || p == 19 || p == 380 || p == 399) return false;
+    for (int d = 0; d < 4; d++) {
+        int q = neighbour(p, d);
+        if (q < 0 || (board[q] != ROAD && board[q] != PERSON)) continue;
+        int exits = 0;
+        for (int j = 0; j < 4; j++) {
+            int r = neighbour(q, j);
+            if (r >= 0 && r != p && board[r] == ROAD) exits++;
+        }
+        if (exits < 2) return false;
+    }
+    return true;
+}
+
+// Place an object only if all remaining roads are still connected.
+void placeObject(int object) {
+    int roads = findRoads(false);
+    while (true) {
+        int p = emptyRoad();
+        if (!safeToBlock(p)) continue;
+        board[p] = object;
+        if (findRoads(false) == roads - 1) return;
+        board[p] = ROAD;                  // Try another square.
+    }
+}
+
+void makeBoard() {
+    // Keep the outside roads open. Add three double streets in each direction.
+    bool row[N] = {}, col[N] = {};
+    row[0] = row[19] = col[0] = col[19] = true;
+    for (int i = 3; i <= 13; i += 5) {
+        int r = i + rand() % 3;
+        int c = i + rand() % 3;
+        row[r] = row[r + 1] = true;
+        col[c] = col[c + 1] = true;
+    }
+    for (int p = 0; p < CELLS; p++) {
+        if (row[p / N] || col[p % N]) board[p] = ROAD;
+        else board[p] = BUILDING;
+    }
